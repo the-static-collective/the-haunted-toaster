@@ -2293,3 +2293,8 @@ body.has-dialog {
     transition-duration: 0.01ms !important;
   }
 }
+
+.output-settings { display: grid; gap: 12px; margin-bottom: 16px; }
+.output-settings label { display: grid; gap: 6px; }
+.output-settings select { width: 100%; padding: 10px; color: inherit; background: #181818; border: 1px solid #666; border-radius: 6px; font: inherit; }
+.output-settings select:focus-visible { outline: 2px solid #d6b971; outline-offset: 2px; }

@@ -1,3 +1,5 @@
+const { performance } = require("node:perf_hooks");
+const { resolveOutputCadence } = require("./output-cadence.cjs");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
@@ -161,7 +163,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
   const imagePath = config.imagePath ? path.resolve(config.imagePath) : null;
   const width = Number(config.width) || 1920;
   const height = Number(config.height) || 1080;
-  const fps = Number(config.fps) || 30;
+  const { fps, ratio: outputCadence } = resolveOutputCadence(config.fps);
   const preset = getPreset(config.presetId);
   const outputProfile = getOutputProfile(config.outputProfileId);
   const title = legacy.cleanText(config.title, 160);
@@ -244,7 +246,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
     const temporalSampling = applyTemporalSamplingToGraph(
       compiledTimeline.graph,
       INNER_CADENCE_23976,
-      `${fps}/1`,
+      outputCadence,
     );
     const witnessWindow = applyWitnessWindowToGraph(temporalSampling.graph, {
       width,
@@ -281,11 +283,11 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
     const encodeAudioPlan = resolveProfileAudioPlan(outputProfile, sourceAudioPlan);
     const ffmpegArgs = [
       "-y", "-hide_banner", "-nostdin", "-i", audioPath,
-      "-loop", "1", "-framerate", String(fps), "-i", proceduralPath,
+      "-loop", "1", "-framerate", outputCadence, "-i", proceduralPath,
     ];
 
     if (imagePath) {
-      ffmpegArgs.push("-loop", "1", "-framerate", String(fps), "-i", imagePath);
+      ffmpegArgs.push("-loop", "1", "-framerate", outputCadence, "-i", imagePath);
     }
 
     ffmpegArgs.push(...ffmpegInputArgsForForeignMaterial(foreignMaterialPlan));
@@ -350,6 +352,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
 
     hooks.onPhase?.("rendering", `Rendering the resolved timeline · ${outputProfile.label}…`);
     let progressBuffer = "";
+    const pipelineStarted = performance.now();
     await runProcess(ffmpegBinary, ffmpegArgs, {
       cwd: tempDirectory,
       signal,
@@ -382,6 +385,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
       },
     });
 
+    const pipelineSeconds = (performance.now() - pipelineStarted) / 1000;
     hooks.onPhase?.("validating", "Reading the finished receipt…");
     const outputMedia = await probeRenderedOutput(outputPath);
     if (!outputMedia.video || !outputMedia.audio) {
@@ -499,6 +503,14 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
         width,
         height,
         framesPerSecond: fps,
+        outputCadence,
+        performance: {
+          pipelineSeconds: Number(pipelineSeconds.toFixed(3)),
+          encodedFrames: lastProgress?.frame || null,
+          effectiveFramesPerSecond: lastProgress?.frame ? Number((lastProgress.frame / pipelineSeconds).toFixed(3)) : null,
+          encodeOnlySeconds: null,
+          timingScope: "FFmpeg visual generation, encoding and muxing share one pipeline; encoding-only time is not measured.",
+        },
         videoCodec: outputMedia.video.codec,
         pixelFormat: outputMedia.video.pixelFormat,
         witnessWindow: filter.witnessWindowEvidence,
@@ -614,6 +626,9 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
 
 async function renderVideo(config, hooks = {}) {
   if (!config?.resolvedTimeline) {
+    if (config?.outputProfileId || config?.fps === "24000/1001") {
+      throw new Error("KEEP a candidate before using selectable output profiles or film cadence.");
+    }
     return legacy.renderVideo(config, hooks);
   }
   return renderResolvedTimelineVideo(config, hooks);

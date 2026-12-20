@@ -1,4 +1,15 @@
+const H264_28 = Object.freeze({ encoder: "libx264", codec: "h264", crf: 28, profile: "high", level: "4.2", pixelFormat: "yuv420p" });
 const OUTPUT_PROFILES = Object.freeze({
+  "daily-toast": Object.freeze({
+    id: "daily-toast", label: "Daily Toast · H.264 28 · fast", container: "mp4",
+    video: Object.freeze({ ...H264_28, preset: "fast" }),
+    audio: Object.freeze({ mode: "aac-encode", codec: "aac", bitrate: "320k" }), movflags: "+faststart",
+  }),
+  "slow-burn": Object.freeze({
+    id: "slow-burn", label: "Slow Burn · H.264 28 · medium", container: "mp4",
+    video: Object.freeze({ ...H264_28, preset: "medium" }),
+    audio: Object.freeze({ mode: "aac-encode", codec: "aac", bitrate: "320k" }), movflags: "+faststart",
+  }),
   master: Object.freeze({
     id: "master",
     label: "Master",
@@ -9,7 +20,7 @@ const OUTPUT_PROFILES = Object.freeze({
   }),
   delivery: Object.freeze({
     id: "delivery",
-    label: "Delivery 1080p30",
+    label: "Fine Toast · H.264 23 · medium",
     container: "mp4",
     video: Object.freeze({ encoder: "libx264", codec: "h264", preset: "medium", crf: 23, profile: "high", level: "4.2", pixelFormat: "yuv420p" }),
     audio: Object.freeze({ mode: "aac-encode", codec: "aac", bitrate: "320k" }),
@@ -30,7 +41,7 @@ const OUTPUT_PROFILES = Object.freeze({
 function getOutputProfile(profileId = "delivery") {
   const normalized = String(profileId || "delivery").trim().toLowerCase();
   const profile = OUTPUT_PROFILES[normalized];
-  if (!profile) throw new Error(`Unknown output profile: ${profileId}. Expected master, delivery, or efficient.`);
+  if (!profile) throw new Error(`Unknown output profile: ${profileId}. Expected master, delivery, or efficient, daily-toast, slow-burn.`);
   return profile;
 }
 

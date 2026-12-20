@@ -25,6 +25,8 @@
   };
 
   const elements = {
+    outputProfile: $("#outputProfile"),
+    outputCadence: $("#outputCadence"),
     audioDrop: $("#audioDrop"),
     audioDropTitle: $("#audioDropTitle"),
     audioDropHint: $("#audioDropHint"),
@@ -212,6 +214,8 @@
   function setRenderState(rendering) {
     state.rendering = rendering;
     window.toastFeel?.setDisabled(rendering);
+    elements.outputProfile.disabled = rendering;
+    elements.outputCadence.disabled = rendering;
     elements.audioDrop.disabled = rendering;
     elements.imageDrop.disabled = rendering;
     elements.lyricsImport.disabled = rendering;
@@ -1114,7 +1118,8 @@
         lyricProvenance: state.lyricProvenance,
         width: 1920,
         height: 1080,
-        fps: 30,
+        outputProfileId: elements.outputProfile.value,
+        fps: elements.outputCadence.value,
       });
       state.result = result;
       elements.progressCard.classList.add("is-hidden");

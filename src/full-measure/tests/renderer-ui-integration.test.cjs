@@ -432,3 +432,22 @@ test("Listener waveform keyboard seeks by steps and boundaries", async () => {
     harness.dom.window.close();
   }
 });
+
+
+test("output selection travels to render without regenerating candidates", async () => {
+  const harness = buildRenderer();
+  const { document, calls } = harness;
+  try {
+    await tick(); await loadSong(document);
+    assert.equal(document.querySelector("#outputProfile").value, "daily-toast");
+    assert.equal(document.querySelector("#outputCadence").value, "30");
+    document.querySelector(".candidate-launch").click(); await tick();
+    const generated = calls.candidates.length;
+    document.querySelector("#outputProfile").value = "slow-burn";
+    document.querySelector("#outputCadence").value = "24000/1001";
+    document.querySelector("#renderButton").click(); await tick();
+    assert.equal(calls.renders[0].outputProfileId, "slow-burn");
+    assert.equal(calls.renders[0].fps, "24000/1001");
+    assert.equal(calls.candidates.length, generated);
+  } finally { harness.dom.window.close(); }
+});
