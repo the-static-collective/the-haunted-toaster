@@ -13,6 +13,8 @@ const { resolveLyricGhostPlan } = require("./lyric-ghosts.cjs");
 const { getPreset } = require("./presets.cjs");
 const { hashFile, writeReceipt } = require("./receipt.cjs");
 const { resolveFfmpeg, runProcess } = require("./tooling.cjs");
+const { getOutputProfile, outputCadence, videoEncodingArgs, resolveProfileAudioPlan, transportReceipt } = require("./output-profiles.cjs");
+const { INNER_CADENCE_23976, applyTemporalSamplingToGraph } = require("./temporal-sampling.cjs");
 
 const COPYABLE_MP4_AUDIO = new Set(["aac", "mp3", "alac", "ac3", "eac3"]);
 
@@ -360,11 +362,11 @@ async function safeUnlink(filePath) {
   }
 }
 
-async function probeRenderedOutput(filePath, attempts = 4) {
+async function probeRenderedOutput(filePath, attempts = 4, includeVideoCadence = false) {
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      return await probeMedia(filePath);
+      return await probeMedia(filePath, { includeVideoCadence });
     } catch (error) {
       lastError = error;
       if (attempt < attempts - 1) {
@@ -384,6 +386,8 @@ async function renderVideo(config, hooks = {}) {
   const width = Number(config.width) || 1920;
   const height = Number(config.height) || 1080;
   const fps = Number(config.fps) || 30;
+  const outputProfile = config.outputProfileId ? getOutputProfile(config.outputProfileId) : null;
+  const cadence = outputProfile ? outputCadence(outputProfile, fps) : { fps };
   const preset = getPreset(config.presetId);
   const title = cleanText(config.title, 160);
   const artist = cleanText(config.artist, 160);
@@ -433,10 +437,16 @@ async function renderVideo(config, hooks = {}) {
       height,
       fps,
     });
+    // For explicitly requested film export, sample the visual field before
+    // final ASS typography; legacy has no accepted score or timeline to alter.
+    const sampling = outputProfile?.nativeCadence
+      ? applyTemporalSamplingToGraph(filter.graph, INNER_CADENCE_23976, cadence.cadence)
+      : { graph: filter.graph, policy: null };
     const filterPath = path.join(tempDirectory, "render.ffgraph");
-    await fs.writeFile(filterPath, `${filter.graph}\n`, "utf8");
+    await fs.writeFile(filterPath, `${sampling.graph}\n`, "utf8");
 
-    const sourceAudioPlan = audioPlan(analysis.audio.codec);
+    const originalAudioPlan = audioPlan(analysis.audio.codec);
+    const sourceAudioPlan = outputProfile ? resolveProfileAudioPlan(outputProfile, originalAudioPlan) : originalAudioPlan;
     const ffmpegArgs = [
       "-y",
       "-hide_banner",
@@ -469,21 +479,14 @@ async function renderVideo(config, hooks = {}) {
       "[vout]",
       "-map",
       "0:a:0",
-      "-c:v",
-      "libx264",
-      "-preset",
-      config.encoderPreset || "medium",
-      "-crf",
-      String(config.crf || 19),
-      "-profile:v",
-      "high",
-      "-level",
-      "4.2",
-      "-pix_fmt",
-      "yuv420p",
+      ...(outputProfile ? videoEncodingArgs(outputProfile) : [
+        "-c:v", "libx264", "-preset", config.encoderPreset || "medium",
+        "-crf", String(config.crf || 19), "-profile:v", "high", "-level", "4.2",
+        "-pix_fmt", "yuv420p",
+      ]),
       ...sourceAudioPlan.ffmpegArgs,
       "-movflags",
-      "+faststart",
+      outputProfile?.movflags || "+faststart",
       "-shortest",
       "-max_interleave_delta",
       "0",
@@ -494,7 +497,7 @@ async function renderVideo(config, hooks = {}) {
       outputPath,
     );
 
-    hooks.onPhase?.("rendering", "Rendering the full measure…");
+    hooks.onPhase?.("rendering", outputProfile ? `Rendering · ${outputProfile.label}…` : "Rendering the full measure…");
     let progressBuffer = "";
     await runProcess(resolveFfmpeg(), ffmpegArgs, {
       cwd: tempDirectory,
@@ -522,9 +525,18 @@ async function renderVideo(config, hooks = {}) {
     });
 
     hooks.onPhase?.("validating", "Reading the finished receipt…");
-    const outputMedia = await probeRenderedOutput(outputPath);
+    const outputMedia = await probeRenderedOutput(outputPath, 4, Boolean(outputProfile?.nativeCadence));
     if (!outputMedia.video || !outputMedia.audio) {
       throw new Error("The rendered file is missing a video or audio stream.");
+    }
+
+    if (outputProfile && (
+      outputMedia.video.codec !== outputProfile.video.codec ||
+      outputMedia.video.pixelFormat !== outputProfile.video.pixelFormat ||
+      outputMedia.video.width !== width || outputMedia.video.height !== height ||
+      (outputProfile.nativeCadence && outputMedia.video.frameRate !== cadence.cadence)
+    )) {
+      throw new Error(`Export validation failed for ${outputProfile.id}: ${outputMedia.video.codec} at ${outputMedia.video.frameRate || "unknown cadence"}.`);
     }
 
     const durationDeltaMs = Math.round(
@@ -601,9 +613,11 @@ async function renderVideo(config, hooks = {}) {
       render: {
         width,
         height,
-        framesPerSecond: fps,
+        framesPerSecond: cadence.fps,
         videoCodec: outputMedia.video.codec,
         pixelFormat: outputMedia.video.pixelFormat,
+        ...(outputProfile ? { transportEncoding: transportReceipt(outputProfile, sourceAudioPlan) } : {}),
+        ...(sampling.policy ? { temporalSampling: sampling.policy } : {}),
         sourceAudioHandling: {
           mode: sourceAudioPlan.mode,
           codec: sourceAudioPlan.codec,

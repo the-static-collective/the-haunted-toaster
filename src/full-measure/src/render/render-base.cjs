@@ -518,9 +518,6 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
 
 async function renderVideo(config, hooks = {}) {
   if (!config?.resolvedTimeline) {
-    if (config?.outputProfileId && getOutputProfile(config.outputProfileId).nativeCadence) {
-      throw new Error("Slow Burn needs an accepted visual timeline. Generate six visions and KEEP one first.");
-    }
     return legacy.renderVideo(config, hooks);
   }
   return renderResolvedTimelineVideo(config, hooks);

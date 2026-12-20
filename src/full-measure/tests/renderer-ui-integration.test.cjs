@@ -214,6 +214,7 @@ test("manifest-driven Toast Feel identity is shared by six-up and render", async
     assert.equal(calls.renders[0].presetId, calls.candidates[0].presetId);
     assert.equal(calls.candidates[0].toastFeelId, "wire-heat");
     assert.equal(calls.renders[0].toastFeelId, calls.candidates[0].toastFeelId);
+    assert.equal(calls.renders[0].outputProfileId, "slow-burn-hevc28");
   } finally {
     harness.dom.window.close();
   }
@@ -440,7 +441,7 @@ test("Slow Burn is a selectable downstream export and does not change Toast Feel
     await tick();
     await loadSong(document);
     const profile = document.querySelector("#outputProfile");
-    assert.equal(profile.value, "delivery");
+    assert.equal(profile.value, "slow-burn-hevc28");
     const feel = window.toastFeel.getToastFeelId();
     profile.value = "slow-burn-av1";
     document.querySelector("#renderButton").click();

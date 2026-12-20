@@ -260,11 +260,28 @@
               <dt><label for="outputProfile">Export</label></dt>
               <dd>
                 <select id="outputProfile" aria-describedby="outputProfileHint">
-                  <option value="delivery">Delivery · H.264 30</option>
-                  <option value="slow-burn">Slow Burn · HEVC 23.976</option>
-                  <option value="slow-burn-av1">Slow Burn · AV1 23.976</option>
+                  <optgroup label="Film · 23.976 FPS">
+                    <option value="slow-burn-hevc28" selected>Slow Burn · HEVC 28 (default)</option>
+                    <option value="slow-burn-h26428">H.264 28 · film</option>
+                    <option value="slow-burn">HEVC 26 · film</option>
+                    <option value="slow-burn-hevc23">HEVC 23 · film</option>
+                    <option value="slow-burn-av1">AV1 34 · film (test)</option>
+                    <option value="slow-burn-av1-28">AV1 28 · film (test)</option>
+                    <option value="slow-burn-av1-grain">AV1 grain · film (changes grain)</option>
+                  </optgroup>
+                  <optgroup label="Standard · 30 FPS">
+                    <option value="delivery">Delivery · H.264 23</option>
+                    <option value="master">Master · H.264 19</option>
+                    <option value="h26428">H.264 28</option>
+                    <option value="efficient">HEVC 25</option>
+                    <option value="hevc28">HEVC 28</option>
+                    <option value="hevc23">HEVC 23</option>
+                    <option value="av1-34">AV1 34 (test)</option>
+                    <option value="av1-28">AV1 28 (test)</option>
+                    <option value="av1-grain">AV1 grain (changes grain)</option>
+                  </optgroup>
                 </select>
-                <small id="outputProfileHint" class="export-profile-hint">Slow Burn is experimental; KEEP a vision first.</small>
+                <small id="outputProfileHint" class="export-profile-hint">Film is 23.976 FPS. H.264 is the compatibility fallback.</small>
               </dd>
             </div>
           </dl>
