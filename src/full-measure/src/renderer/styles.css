@@ -2293,3 +2293,22 @@ body.has-dialog {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Explicit downstream transport selector, independent of Toast Feel. */
+#outputProfile {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: #d3cbd1;
+  font: inherit;
+  background: #18171c;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 3px;
+}
+.export-profile-hint {
+  display: block;
+  white-space: normal;
+  color: var(--muted);
+  margin-top: 4px;
+}

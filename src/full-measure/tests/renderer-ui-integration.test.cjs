@@ -432,3 +432,25 @@ test("Listener waveform keyboard seeks by steps and boundaries", async () => {
     harness.dom.window.close();
   }
 });
+
+test("Slow Burn is a selectable downstream export and does not change Toast Feel", async () => {
+  const harness = buildRenderer();
+  const { document, window, calls } = harness;
+  try {
+    await tick();
+    await loadSong(document);
+    const profile = document.querySelector("#outputProfile");
+    assert.equal(profile.value, "delivery");
+    const feel = window.toastFeel.getToastFeelId();
+    profile.value = "slow-burn-av1";
+    document.querySelector("#renderButton").click();
+    await tick();
+    await tick();
+    assert.equal(calls.renders.length, 1);
+    assert.equal(calls.renders[0].outputProfileId, "slow-burn-av1");
+    assert.equal(calls.renders[0].toastFeelId, feel);
+    assert.equal(calls.renders[0].fps, 30); // upstream renderer cadence unchanged
+  } finally {
+    harness.dom.window.close();
+  }
+});

@@ -217,7 +217,7 @@ function detectSections(samples, duration) {
   });
 }
 
-async function probeMedia(filePath) {
+async function probeMedia(filePath, { includeVideoCadence = false } = {}) {
   const { stdout } = await runProcess(resolveFfprobe(), [
     "-v",
     "error",
@@ -266,6 +266,7 @@ async function probeMedia(filePath) {
           height: finiteNumber(video.height),
           pixelFormat: video.pix_fmt || null,
           sampleAspectRatio: video.sample_aspect_ratio || null,
+          ...(includeVideoCadence ? { frameRate: video.r_frame_rate || null, averageFrameRate: video.avg_frame_rate || null } : {}),
           duration: finiteNumber(video.duration, duration),
         }
       : null,

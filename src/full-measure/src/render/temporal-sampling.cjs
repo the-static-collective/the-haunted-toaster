@@ -45,7 +45,9 @@ function resolveTemporalSampling(innerCadence, outerCadence = "30/1") {
     innerCadence: `${inner.numerator}/${inner.denominator}`,
     holdPolicy: HOLD_POLICY,
     ffmpegInnerFilter: `fps=fps=${inner.numerator}/${inner.denominator}:round=down`,
-    ffmpegOuterFilter: `fps=fps=${outer.numerator}/${outer.denominator}:round=down`,
+    ffmpegOuterFilter: outer.numerator * inner.denominator === inner.numerator * outer.denominator
+      ? null
+      : `fps=fps=${outer.numerator}/${outer.denominator}:round=down`,
   });
 }
 
@@ -78,7 +80,8 @@ function applyTemporalSamplingToGraph(graph, innerCadence, outerCadence = "30/1"
   // [atmosphereStage]), so sampling must bind to the seam itself rather than a
   // historical upstream label such as [timelineFinal].
   const seam = findPostVisualSubtitleSeam(graph);
-  const cadence = `[${seam.inputLabel}]${policy.ffmpegInnerFilter},${policy.ffmpegOuterFilter}[cadencedField];\n[cadencedField]ass=`;
+  const filters = [policy.ffmpegInnerFilter, policy.ffmpegOuterFilter].filter(Boolean).join(",");
+  const cadence = `[${seam.inputLabel}]${filters}[cadencedField];\n[cadencedField]ass=`;
   return Object.freeze({
     graph: `${graph.slice(0, seam.markerIndex)}${cadence}${graph.slice(seam.markerIndex + seam.marker.length)}`,
     policy,

@@ -18,6 +18,8 @@ const {
 } = require("./foreign-material.cjs");
 const {
   getOutputProfile,
+  outputCadence,
+  videoEncodingArgs,
   resolveProfileAudioPlan,
   transportReceipt,
 } = require("./output-profiles.cjs");
@@ -113,11 +115,11 @@ async function safeUnlink(filePath) {
   }
 }
 
-async function probeRenderedOutput(filePath, attempts = 4) {
+async function probeRenderedOutput(filePath, attempts = 4, includeVideoCadence = false) {
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      return await probeMedia(filePath);
+      return await probeMedia(filePath, { includeVideoCadence });
     } catch (error) {
       lastError = error;
       if (attempt < attempts - 1) {
@@ -137,6 +139,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
   const fps = Number(config.fps) || 30;
   const preset = getPreset(config.presetId);
   const outputProfile = getOutputProfile(config.outputProfileId);
+  const cadence = outputCadence(outputProfile, fps);
   const title = legacy.cleanText(config.title, 160);
   const artist = legacy.cleanText(config.artist, 160);
   const lyrics = legacy.cleanText(config.lyrics, 250_000);
@@ -217,7 +220,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
     const temporalSampling = applyTemporalSamplingToGraph(
       compiledTimeline.graph,
       INNER_CADENCE_23976,
-      `${fps}/1`,
+      cadence.cadence,
     );
     const witnessWindow = applyWitnessWindowToGraph(temporalSampling.graph, {
       width,
@@ -267,12 +270,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
       "-filter_complex_script", filterPath,
       "-map", `[${witnessWindow.outputLabel}]`,
       "-map", "0:a:0",
-      "-c:v", outputProfile.video.encoder,
-      "-preset", outputProfile.video.preset,
-      "-crf", String(outputProfile.video.crf),
-      "-profile:v", outputProfile.video.profile,
-      "-level", outputProfile.video.level,
-      "-pix_fmt", outputProfile.video.pixelFormat,
+      ...videoEncodingArgs(outputProfile),
       ...encodeAudioPlan.ffmpegArgs,
       "-movflags", outputProfile.movflags,
       "-shortest",
@@ -356,7 +354,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
     });
 
     hooks.onPhase?.("validating", "Reading the finished receipt…");
-    const outputMedia = await probeRenderedOutput(outputPath);
+    const outputMedia = await probeRenderedOutput(outputPath, 4, Boolean(outputProfile.nativeCadence));
     if (!outputMedia.video || !outputMedia.audio) {
       throw new Error("The rendered file is missing a video or audio stream.");
     }
@@ -372,6 +370,13 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
       throw new Error(
         `Witness Window expected pixel format ${witnessWindow.evidence.pixelFormat} but transport contains ${String(outputMedia.video.pixelFormat)}.`,
       );
+    }
+
+    if (outputProfile.nativeCadence && (
+      outputMedia.video.codec !== outputProfile.video.codec ||
+      outputMedia.video.frameRate !== cadence.cadence
+    )) {
+      throw new Error(`Slow Burn expected ${outputProfile.video.codec} at ${cadence.cadence}, got ${outputMedia.video.codec} at ${outputMedia.video.frameRate}.`);
     }
 
     const durationDeltaMs = Math.round(Math.abs(outputMedia.duration - analysis.duration) * 1_000);
@@ -471,7 +476,7 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
       render: {
         width,
         height,
-        framesPerSecond: fps,
+        framesPerSecond: cadence.fps,
         videoCodec: outputMedia.video.codec,
         pixelFormat: outputMedia.video.pixelFormat,
         witnessWindow: filter.witnessWindowEvidence,
@@ -587,6 +592,9 @@ async function renderResolvedTimelineVideo(config, hooks = {}) {
 
 async function renderVideo(config, hooks = {}) {
   if (!config?.resolvedTimeline) {
+    if (config?.outputProfileId && getOutputProfile(config.outputProfileId).nativeCadence) {
+      throw new Error("Slow Burn needs an accepted visual timeline. Generate six visions and KEEP one first.");
+    }
     return legacy.renderVideo(config, hooks);
   }
   return renderResolvedTimelineVideo(config, hooks);

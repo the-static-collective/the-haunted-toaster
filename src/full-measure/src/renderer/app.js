@@ -67,6 +67,7 @@
     errorCard: $("#errorCard"),
     errorMessage: $("#errorMessage"),
     renderButton: $("#renderButton"),
+    outputProfile: $("#outputProfile"),
     cancelButton: $("#cancelButton"),
     versionLabel: $("#versionLabel"),
     buildInfoSummary: $("#buildInfoSummary"),
@@ -220,6 +221,7 @@
       !state.audio ||
       !elements.lyricsInput.value.trim() ||
       Boolean(state.lyricSummary?.timed);
+    elements.outputProfile.disabled = rendering;
     elements.renderButton.disabled = rendering || !state.audio || !state.toastFeelId;
     elements.renderButton.classList.toggle("is-hidden", rendering);
     elements.cancelButton.classList.toggle("is-hidden", !rendering);
@@ -1092,7 +1094,9 @@
     clearError();
     const title =
       elements.titleInput.value.trim() || stem(state.audio.filename);
-    const outputPath = await api.chooseOutput(`${title}-full-measure`);
+    const outputProfileId = elements.outputProfile.value;
+    const suffix = outputProfileId === "delivery" ? "full-measure" : outputProfileId;
+    const outputPath = await api.chooseOutput(`${title}-${suffix}`);
     if (!outputPath) return;
 
     setRenderState(true);
@@ -1101,6 +1105,7 @@
         audioPath: state.audioPath,
         imagePath: state.imagePath,
         outputPath,
+        outputProfileId,
         presetId: state.presetId,
         toastFeelId: state.toastFeelId,
         title: elements.titleInput.value,

@@ -256,6 +256,17 @@
               <dt>Output</dt>
               <dd>1920 × 1080 · MP4</dd>
             </div>
+            <div>
+              <dt><label for="outputProfile">Export</label></dt>
+              <dd>
+                <select id="outputProfile" aria-describedby="outputProfileHint">
+                  <option value="delivery">Delivery · H.264 30</option>
+                  <option value="slow-burn">Slow Burn · HEVC 23.976</option>
+                  <option value="slow-burn-av1">Slow Burn · AV1 23.976</option>
+                </select>
+                <small id="outputProfileHint" class="export-profile-hint">Slow Burn is experimental; KEEP a vision first.</small>
+              </dd>
+            </div>
           </dl>
         </div>
 
